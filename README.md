@@ -14,10 +14,10 @@ Create a task, move it through its statuses, and view dashboard totals.
 
 ## Current implementation
 
-A local Python program reads sample tasks and counts them by status.
-A reusable Python function filters tasks by status.
-Unit tests cover counting and filtering behavior.
-No web interface, HTTP API, or database is implemented yet.
+Python functions count tasks and filter them by status.
+A local read-only FastAPI service exposes health, tasks, and summary endpoints.
+Tasks are read from the sample JSON file.
+No frontend, write endpoints, database, or authentication is implemented yet.
 
 ## Planned technology
 
@@ -37,3 +37,28 @@ Print task counts:
 Run tests:
 
     python -m unittest discover -s tests -v
+
+## API development
+
+Activate the virtual environment and install dependencies:
+
+    source .venv/bin/activate
+    python -m pip install -r requirements.txt
+
+Start the local development server:
+
+    python -m uvicorn backend.app:app --reload --host 127.0.0.1 --port 8001
+
+Interactive documentation:
+
+    http://127.0.0.1:8001/docs
+
+Read-only endpoints:
+
+- GET /health
+- GET /tasks
+- GET /tasks?status=pending
+- GET /summary
+- GET /summary?status=pending
+
+Use only synthetic sample data. This is not a production deployment.
