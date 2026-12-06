@@ -15,7 +15,8 @@ Create a task, move it through its statuses, and view dashboard totals.
 ## Current implementation
 
 A local Python program reads sample tasks and counts them by status.
-Unit tests cover the counting behavior.
+A reusable Python function filters tasks by status.
+Unit tests cover counting and filtering behavior.
 No web interface, HTTP API, or database is implemented yet.
 
 ## Planned technology
