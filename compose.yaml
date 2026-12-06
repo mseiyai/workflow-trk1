@@ -1,0 +1,67 @@
+services:
+  db:
+    image: workflow-trk1-db:lesson9
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.postgres
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_DB: postgres
+      POSTGRES_PASSWORD: ${TRK1_COMPOSE_ADMIN_PASSWORD:?Set the admin password}
+      APP_DB_PASSWORD: ${TRK1_COMPOSE_APP_PASSWORD:?Set the application password}
+    volumes:
+      - db_data:/var/lib/postgresql/data
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - pg_isready -h 127.0.0.1 -p 5432 -U postgres -d postgres
+      interval: 3s
+      timeout: 3s
+      retries: 20
+      start_period: 10s
+
+  migrate:
+    image: workflow-trk1-api:lesson9
+    environment:
+      DB_HOST: db
+      DB_PORT: "5432"
+      DB_NAME: workflow_trk1_dev
+      DB_USER: workflow_trk1_owner
+      DB_PASSWORD: ${TRK1_COMPOSE_APP_PASSWORD:?Set the application password}
+    command: ["python", "-m", "alembic", "upgrade", "head"]
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: "no"
+
+  api:
+    image: workflow-trk1-api:lesson9
+    build:
+      context: .
+      dockerfile: Dockerfile
+    environment:
+      DB_HOST: db
+      DB_PORT: "5432"
+      DB_NAME: workflow_trk1_dev
+      DB_USER: workflow_trk1_owner
+      DB_PASSWORD: ${TRK1_COMPOSE_APP_PASSWORD:?Set the application password}
+    ports:
+      - "127.0.0.1:8001:8000"
+    depends_on:
+      db:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=3).close()"
+      interval: 5s
+      timeout: 4s
+      retries: 12
+      start_period: 10s
+
+volumes:
+  db_data:

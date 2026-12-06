@@ -21,9 +21,8 @@ restarts and development reloads when the API reconnects to the same database.
 The React/TypeScript dashboard displays tasks and status totals, with status
 filtering and title search.
 
-## Planned technology
-
-Docker is planned for a later lesson.
+Docker Compose can run the API and a separate PostgreSQL database. The
+frontend still runs through Vite on the host.
 
 ## Run locally
 
@@ -73,8 +72,10 @@ Install dependencies from frontend/:
 
     npm ci
 
-Start the backend from the repository root in one terminal using the factory
-command in [API development](#api-development).
+Start the backend from the repository root using either the factory command
+in [API development](#api-development) or the
+[Docker Compose setup](#docker-compose-lesson-9). Both use host port `8001`,
+so run only one API at a time.
 
 Start the frontend from frontend/ in another terminal:
 
@@ -130,6 +131,77 @@ optionally import `data/tasks.json` into the development database:
 
 The seed command inserts tasks only when the development `tasks` table is
 empty. If tasks already exist, it skips the import and preserves them.
+
+## Docker Compose (Lesson 9)
+
+Run the Compose commands from the repository root, where `compose.yaml` and
+`.env.compose` live. Define `dc` in your Bash session as a shortcut that loads
+the Compose environment file. The path is relative to your current directory,
+so return to the repository root before running `dc` from a frontend terminal.
+
+```bash
+dc() { docker compose --env-file .env.compose "$@"; }
+```
+
+On first setup, copy the example, which contains empty password settings.
+
+```bash
+(umask 077; cp -n .env.compose.example .env.compose)
+```
+
+Fill in `TRK1_COMPOSE_ADMIN_PASSWORD` and `TRK1_COMPOSE_APP_PASSWORD` in the
+ignored `.env.compose` with two distinct local passwords. Keep the populated
+file out of Git. The database uses these settings when it first initializes
+the volume. Editing the file later does not change passwords stored in an
+existing database.
+
+Build the images, start the services, and inspect the applied migration:
+
+```bash
+dc build db api
+dc up --detach --wait api
+dc logs migrate
+dc exec api python -m alembic current
+```
+
+Compose waits for PostgreSQL to become healthy, runs `migrate` once, and starts
+the API after the migration exits successfully. `alembic current` shows the
+revision recorded in the Docker database. To load sample tasks, run this
+explicitly after startup. It only inserts rows when the task table is empty.
+
+```bash
+dc exec api python -m backend.seed
+```
+
+The native WSL PostgreSQL cluster uses `127.0.0.1:55432` and hosts the native
+development and test databases. In Compose, the API and migration service
+connect to `db:5432` over the Compose network. The Docker database has its own
+data in the `db_data` named volume, even though it uses the same
+`workflow_trk1_dev` database name. Docker publishes the API at
+`http://127.0.0.1:8001` and leaves PostgreSQL on the Compose network. Vite
+still runs outside Docker with `npm run dev` from `frontend/` and forwards
+`/api` requests to that host API port.
+
+### Check persistence
+
+With the Docker API running, create a synthetic task in the dashboard and note
+its ID and status from `GET /tasks` at `http://127.0.0.1:8001/docs`. Then run
+these commands from the repository root:
+
+```bash
+dc down
+dc up --detach --wait api
+.venv/bin/python scripts/check_container_api.py
+```
+
+Fetch `GET /tasks` again and confirm the same task ID and status are present.
+The script checks that the API responds and that its summary matches the
+tasks. The task comparison verifies that the data survived container
+recreation without reseeding.
+
+**Keep the named volume.** Plain `dc down` removes the containers and keeps
+`db_data`. Running `dc down --volumes` or removing the volume directly deletes
+the Docker database and its tasks.
 
 ## Run the test suite
 

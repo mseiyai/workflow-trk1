@@ -55,3 +55,16 @@ Database commands require the documented environment variables.
   fall back to development database settings or credentials.
 - Roll back each test's changes. Do not use destructive cleanup such as
   `DELETE`, `TRUNCATE`, or `DROP`. Stop if existing task rows are present.
+
+## Docker work
+
+Use the workflow-trk1 Compose project and explicit .env.compose file.
+Never print populated environment files or rendered Compose secrets.
+Keep .env.compose out of Git and Docker build contexts.
+
+Do not delete database volumes or run broad Docker prune commands.
+The API runs as a non-root user.
+The application database role must not be a PostgreSQL superuser.
+Migrations run in the separate migrate service, not API startup code.
+
+Native WSL databases remain separate from the Compose database.
