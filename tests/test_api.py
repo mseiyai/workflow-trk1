@@ -2,12 +2,12 @@ import unittest
 
 from fastapi.testclient import TestClient
 
-from backend.app import app
+from backend.app import create_app
 
 
 class ApiTests(unittest.TestCase):
     def setUp(self):
-        self.client = TestClient(app)
+        self.client = TestClient(create_app())
         self.addCleanup(self.client.close)
 
     def test_health(self):
@@ -51,13 +51,21 @@ class ApiTests(unittest.TestCase):
             {"pending": 2, "in_progress": 1, "done": 1},
         )
 
-    def test_task_creation_is_not_supported(self):
+    def test_creates_task(self):
         response = self.client.post(
             "/tasks",
-            json={"title": "New task", "status": "pending"},
+            json={"title": "  Prepare delivery note  "},
         )
 
-        self.assertEqual(response.status_code, 405)
+        self.assertEqual(response.status_code, 201)
+        self.assertEqual(
+            response.json(),
+            {
+                "id": 5,
+                "title": "Prepare delivery note",
+                "status": "pending",
+            },
+        )
 
     def test_filters_summary_and_rejects_unknown_status(self):
         response = self.client.get("/summary", params={"status": "pending"})

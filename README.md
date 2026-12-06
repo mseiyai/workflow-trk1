@@ -53,14 +53,15 @@ Interactive documentation:
 
     http://127.0.0.1:8001/docs
 
-Read-only endpoints:
+endpoints:
 
 - GET /health
 - GET /tasks
 - GET /tasks?status=pending
 - GET /summary
 - GET /summary?status=pending
-
+- POST /tasks
+- PATCH /tasks/{id}
 Use only synthetic sample data. This is not a production deployment.
 
 ## Frontend development
@@ -87,3 +88,16 @@ Frontend checks, from frontend/:
 
     npm run lint
     npm run build
+
+## Temporary storage
+
+The API initializes an in-memory task list from data/tasks.json.
+Creating tasks and changing statuses do not modify that file.
+Browser refreshes preserve changes while the server remains running.
+Server restarts and Python development reloads discard changes.
+
+Run one server process for this lesson.
+This is a synthetic-data learning application, not production storage.
+
+The command-line summary still reads the original JSON seed file.
+PostgreSQL persistence will be introduced in Lessons 7–8.

@@ -1,7 +1,9 @@
 import { useEffect, useState } from 'react'
 import './App.css'
+import TaskForm from './TaskForm'
+import TaskStatusEditor from './TaskStatusEditor'
+import type { Status } from './types'
 
-type Status = 'pending' | 'in_progress' | 'done'
 type Filter = 'all' | Status
 
 type Task = {
@@ -85,6 +87,14 @@ function App() {
         <p>Stationery shop work dashboard</p>
       </header>
 
+      <TaskForm
+        onCreated={() => {
+          setFilter('all')
+          setSearch('')
+          refresh()
+        }}
+      />
+
       <div className="controls">
         <label>
           Status
@@ -152,7 +162,11 @@ function App() {
                 {visibleTasks.map((task) => (
                   <li key={task.id}>
                     <strong>{task.title}</strong>
-                    <span>{task.status}</span>
+                      <TaskStatusEditor
+                        taskId={task.id}
+                        status={task.status}
+                        onSaved={refresh}
+                      />
                   </li>
                 ))}
               </ul>
