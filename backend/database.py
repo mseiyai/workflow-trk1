@@ -1,11 +1,20 @@
 import os
 
 from sqlalchemy import URL, create_engine
+from sqlalchemy.orm import sessionmaker
 
 
-def create_database_engine():
-    required = ("DB_HOST", "DB_PORT", "DB_NAME", "DB_USER", "DB_PASSWORD")
-    missing = [name for name in required if not os.environ.get(name)]
+def create_database_engine(prefix="DB"):
+    names = ("HOST", "PORT", "NAME", "USER", "PASSWORD")
+    settings = {
+        name: os.environ.get(f"{prefix}_{name}")
+        for name in names
+    }
+    missing = [
+        f"{prefix}_{name}"
+        for name in names
+        if not settings[name]
+    ]
 
     if missing:
         raise RuntimeError(
@@ -14,11 +23,15 @@ def create_database_engine():
 
     url = URL.create(
         drivername="postgresql+psycopg",
-        username=os.environ["DB_USER"],
-        password=os.environ["DB_PASSWORD"],
-        host=os.environ["DB_HOST"],
-        port=int(os.environ["DB_PORT"]),
-        database=os.environ["DB_NAME"],
+        username=settings["USER"],
+        password=settings["PASSWORD"],
+        host=settings["HOST"],
+        port=int(settings["PORT"]),
+        database=settings["NAME"],
     )
 
     return create_engine(url, pool_pre_ping=True)
+
+
+def create_session_factory(engine):
+    return sessionmaker(bind=engine, expire_on_commit=False)

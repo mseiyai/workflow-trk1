@@ -1,14 +1,18 @@
-import unittest
+import json
+from pathlib import Path
 
-from fastapi.testclient import TestClient
-
-from backend.app import create_app
+from tests.db_support import DatabaseTestCase
 
 
-class ApiTests(unittest.TestCase):
+class ApiTests(DatabaseTestCase):
     def setUp(self):
-        self.client = TestClient(create_app())
-        self.addCleanup(self.client.close)
+        super().setUp()
+
+        seed_rows = json.loads(
+            Path("data/tasks.json").read_text(encoding="utf-8")
+        )
+        self.tasks = self.seed_tasks(seed_rows)
+        self.client = self.make_client()
 
     def test_health(self):
         response = self.client.get("/health")
@@ -20,10 +24,7 @@ class ApiTests(unittest.TestCase):
         response = self.client.get("/tasks")
 
         self.assertEqual(response.status_code, 200)
-        self.assertEqual(
-            [task["id"] for task in response.json()],
-            [1, 2, 3, 4],
-        )
+        self.assertEqual(response.json(), self.tasks)
 
     def test_filters_pending_tasks(self):
         response = self.client.get("/tasks", params={"status": "pending"})
@@ -31,7 +32,11 @@ class ApiTests(unittest.TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(
             [task["id"] for task in response.json()],
-            [1, 4],
+            [
+                task["id"]
+                for task in self.tasks
+                if task["status"] == "pending"
+            ],
         )
         self.assertTrue(
             all(task["status"] == "pending" for task in response.json())
@@ -61,10 +66,14 @@ class ApiTests(unittest.TestCase):
         self.assertEqual(
             response.json(),
             {
-                "id": 5,
+                "id": response.json()["id"],
                 "title": "Prepare delivery note",
                 "status": "pending",
             },
+        )
+        self.assertNotIn(
+            response.json()["id"],
+            [task["id"] for task in self.tasks],
         )
 
     def test_filters_summary_and_rejects_unknown_status(self):

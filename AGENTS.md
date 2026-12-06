@@ -42,10 +42,16 @@ Do not report lint or build success as passing browser interaction tests.
 
 ## Database work
 
-PostgreSQL schema changes are managed through Alembic.
-Do not create tables automatically at API startup.
+The API stores tasks in PostgreSQL. Apply schema changes explicitly through
+Alembic. Do not create tables automatically at API startup or during test setup.
 Do not drop databases or PostgreSQL clusters without explicit approval.
 Never print passwords or commit populated credential files.
 
 Database commands require the documented environment variables.
-The API remains in memory until Lesson 8.
+
+- Run integration tests only against the migrated `workflow_trk1_test`
+  database as `workflow_trk1_test_owner`, configured through `TEST_DB_*`.
+- Stop if the test configuration is missing or the target is incorrect. Never
+  fall back to development database settings or credentials.
+- Roll back each test's changes. Do not use destructive cleanup such as
+  `DELETE`, `TRUNCATE`, or `DROP`. Stop if existing task rows are present.
