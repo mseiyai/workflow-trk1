@@ -14,15 +14,16 @@ Create a task, move it through its statuses, and view dashboard totals.
 
 ## Current implementation
 
-The Python/FastAPI backend reads tasks from the sample JSON file and provides
-read-only endpoints for health, tasks, and summary counts.
+The Python/FastAPI backend loads tasks from the sample JSON file into memory.
+The API supports listing and creating tasks, updating their statuses, and
+viewing summary counts.
 The React/TypeScript dashboard displays tasks and status totals, with status
-filtering and title search. Task creation and status updates are planned.
+filtering and title search.
 
 ## Planned technology
 
-PostgreSQL and Docker.
-Each tool will be introduced when its lesson requires it.
+Connecting the API to PostgreSQL is planned for Lesson 8. Docker is planned
+for a later lesson.
 
 ## Run locally
 
@@ -100,4 +101,56 @@ Run one server process for this lesson.
 This is a synthetic-data learning application, not production storage.
 
 The command-line summary still reads the original JSON seed file.
-PostgreSQL persistence will be introduced in Lessons 7–8.
+
+## PostgreSQL and migrations (Lesson 7)
+
+The local setup uses PostgreSQL 17, cluster `workflow_trk1`, and port `55432`.
+The development database is `workflow_trk1_dev`, owned by the non-superuser
+role `workflow_trk1_owner`.
+
+From the repository root, activate the virtual environment and set the five
+variables listed in `.env.example`. In Bash, `read -s` hides the password as
+you type. Enter the password for `workflow_trk1_owner` at the prompt and keep
+it out of tracked files.
+
+```bash
+source .venv/bin/activate
+export DB_HOST=127.0.0.1
+export DB_PORT=55432
+export DB_NAME=workflow_trk1_dev
+export DB_USER=workflow_trk1_owner
+IFS= read -r -s -p 'PostgreSQL password: ' DB_PASSWORD
+printf '\n'
+export DB_PASSWORD
+```
+
+Alembic applies and records versioned database schema changes. With the local
+cluster running, use the same shell to list revisions, apply the schema, and
+check the revision recorded in the database.
+
+```bash
+python -m alembic history
+python -m alembic upgrade head
+python -m alembic current
+```
+
+The first upgrade creates `tasks`. Once the database is at the latest
+revision, repeating `python -m alembic upgrade head` applies no additional
+changes. The API still uses in-memory storage in Lesson 7.
+
+## Database schema
+
+Set the documented database environment variables in the current terminal.
+Supply DB_PASSWORD through hidden terminal input; never commit it.
+
+Apply migrations:
+
+    python -m alembic upgrade head
+
+Check the applied revision and model comparison:
+
+    python -m alembic current
+    python -m alembic check
+
+PostgreSQL schema preparation is complete, but the API still uses memory.
+Connecting the API to PostgreSQL is Lesson 8.

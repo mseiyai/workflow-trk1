@@ -39,3 +39,13 @@ For frontend changes, run these commands from frontend/:
 
 Also verify the dashboard in the browser.
 Do not report lint or build success as passing browser interaction tests.
+
+## Database work
+
+PostgreSQL schema changes are managed through Alembic.
+Do not create tables automatically at API startup.
+Do not drop databases or PostgreSQL clusters without explicit approval.
+Never print passwords or commit populated credential files.
+
+Database commands require the documented environment variables.
+The API remains in memory until Lesson 8.
