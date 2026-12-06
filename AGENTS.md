@@ -29,3 +29,13 @@ Never report an unrun test as passing.
 
 Do not commit, push, merge, publish, or deploy unless I explicitly request it.
 Do not store credentials or real customer information in the repository.
+
+## Frontend verification
+
+For frontend changes, run these commands from frontend/:
+
+- npm run lint
+- npm run build
+
+Also verify the dashboard in the browser.
+Do not report lint or build success as passing browser interaction tests.

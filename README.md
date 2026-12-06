@@ -14,14 +14,14 @@ Create a task, move it through its statuses, and view dashboard totals.
 
 ## Current implementation
 
-Python functions count tasks and filter them by status.
-A local read-only FastAPI service exposes health, tasks, and summary endpoints.
-Tasks are read from the sample JSON file.
-No frontend, write endpoints, database, or authentication is implemented yet.
+The Python/FastAPI backend reads tasks from the sample JSON file and provides
+read-only endpoints for health, tasks, and summary counts.
+The React/TypeScript dashboard displays tasks and status totals, with status
+filtering and title search. Task creation and status updates are planned.
 
 ## Planned technology
 
-Python/FastAPI, React/TypeScript, PostgreSQL, and Docker.
+PostgreSQL and Docker.
 Each tool will be introduced when its lesson requires it.
 
 ## Run locally
@@ -62,3 +62,28 @@ Read-only endpoints:
 - GET /summary?status=pending
 
 Use only synthetic sample data. This is not a production deployment.
+
+## Frontend development
+
+Install dependencies from frontend/:
+
+    npm ci
+
+Start the backend from the repository root in one terminal:
+
+    source .venv/bin/activate
+    python -m uvicorn backend.app:app --reload --host 127.0.0.1 --port 8001
+
+Start the frontend from frontend/ in another terminal:
+
+    npm run dev
+
+Open http://127.0.0.1:5173.
+
+Vite forwards /api requests to FastAPI during development.
+A production deployment will require separate routing configuration.
+
+Frontend checks, from frontend/:
+
+    npm run lint
+    npm run build
