@@ -91,6 +91,31 @@ Frontend checks, from frontend/:
     npm run lint
     npm run build
 
+Lint and build success checks the source and production bundle, but it does
+not provide browser interaction test coverage. Verify dashboard behavior in a
+browser separately.
+
+## GitHub and CI (Lesson 10)
+
+GitHub Actions runs these three CI jobs for pull requests and pushes to
+`main`, and when the workflow is started manually:
+
+- Backend tests and migrations
+- Frontend lint and build
+- Container builds
+
+CI uses Python 3.13 for the backend job and Node 24 for the frontend job. The
+backend job creates a disposable PostgreSQL role and test database using CI-only
+credentials. Those temporary credentials are safe only for the isolated CI
+runner and are not local database credentials. Keep local development and test
+passwords private, supply them through the documented environment variables,
+and never commit them.
+
+Before opening a pull request, check that populated environment files are not
+tracked. Run this from the repository root:
+
+    python scripts/check_tracked_env.py
+
 ## PostgreSQL and migrations
 
 The local setup uses PostgreSQL 17, cluster `workflow_trk1`, and port `55432`.

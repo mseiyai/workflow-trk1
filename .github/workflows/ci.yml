@@ -1,0 +1,182 @@
+name: CI
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  backend:
+    name: Backend tests and migrations
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_DB: postgres
+          POSTGRES_PASSWORD: ci_admin_only
+        ports:
+          - "127.0.0.1:5432:5432"
+        options: >-
+          --health-cmd "pg_isready -h 127.0.0.1 -U postgres -d postgres"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 20
+
+    env:
+      TEST_DB_HOST: 127.0.0.1
+      TEST_DB_PORT: "5432"
+      TEST_DB_NAME: workflow_trk1_test
+      TEST_DB_USER: workflow_trk1_test_owner
+      TEST_DB_PASSWORD: ci_test_only
+      CI_ADMIN_PASSWORD: ci_admin_only
+
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+          cache: pip
+          cache-dependency-path: requirements.txt
+
+      - name: Check tracked environment files
+        run: python scripts/check_tracked_env.py
+
+      - name: Install dependencies
+        run: python -m pip install -r requirements.txt
+
+      - name: Check dependency compatibility
+        run: python -m pip check
+
+      - name: Create disposable test role and database
+        run: |
+          python - <<'PY'
+          import os
+          import psycopg
+          from psycopg import sql
+
+          with psycopg.connect(
+              host=os.environ["TEST_DB_HOST"],
+              port=int(os.environ["TEST_DB_PORT"]),
+              dbname="postgres",
+              user="postgres",
+              password=os.environ["CI_ADMIN_PASSWORD"],
+              autocommit=True,
+          ) as connection:
+              connection.execute(
+                  sql.SQL(
+                      "CREATE ROLE {} LOGIN NOSUPERUSER "
+                      "NOCREATEDB NOCREATEROLE PASSWORD {}"
+                  ).format(
+                      sql.Identifier(os.environ["TEST_DB_USER"]),
+                      sql.Literal(os.environ["TEST_DB_PASSWORD"]),
+                  )
+              )
+              connection.execute(
+                  sql.SQL("CREATE DATABASE {} OWNER {}").format(
+                      sql.Identifier(os.environ["TEST_DB_NAME"]),
+                      sql.Identifier(os.environ["TEST_DB_USER"]),
+                  )
+              )
+          PY
+
+      - name: Apply and compare migrations
+        env:
+          DB_HOST: ${{ env.TEST_DB_HOST }}
+          DB_PORT: ${{ env.TEST_DB_PORT }}
+          DB_NAME: ${{ env.TEST_DB_NAME }}
+          DB_USER: ${{ env.TEST_DB_USER }}
+          DB_PASSWORD: ${{ env.TEST_DB_PASSWORD }}
+        run: |
+          python -m alembic upgrade head
+          python -m alembic current
+          python -m alembic check
+
+      - name: Run tests
+        run: python -m unittest discover -s tests -v
+
+      - name: Verify test rows were rolled back
+        run: |
+          python - <<'PY'
+          import os
+          import psycopg
+
+          with psycopg.connect(
+              host=os.environ["TEST_DB_HOST"],
+              port=int(os.environ["TEST_DB_PORT"]),
+              dbname=os.environ["TEST_DB_NAME"],
+              user=os.environ["TEST_DB_USER"],
+              password=os.environ["TEST_DB_PASSWORD"],
+          ) as connection:
+              count = connection.execute(
+                  "SELECT count(*) FROM tasks"
+              ).fetchone()[0]
+
+          if count != 0:
+              raise SystemExit("FAIL: test rows remain")
+
+          print("PASS: test database contains zero task rows")
+          PY
+
+  frontend:
+    name: Frontend lint and build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+
+    defaults:
+      run:
+        working-directory: frontend
+
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run build
+
+  containers:
+    name: Container builds
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Build API image
+        run: docker build --tag workflow-trk1-api:ci .
+
+      - name: Build database image
+        run: |
+          docker build \
+            --file docker/Dockerfile.postgres \
+            --tag workflow-trk1-db:ci .
+
+      - name: Verify API image imports and non-root identity
+        run: |
+          docker run --rm workflow-trk1-api:ci python -c \
+            "import os; from backend.app import create_app; assert os.getuid() != 0; print('PASS: API imports and runs as non-root')"

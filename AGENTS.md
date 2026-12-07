@@ -68,3 +68,10 @@ The application database role must not be a PostgreSQL superuser.
 Migrations run in the separate migrate service, not API startup code.
 
 Native WSL databases remain separate from the Compose database.
+
+## CI and pull requests
+
+Run the tracked-environment guard before publishing changes.
+Do not report hosted CI success from local results alone.
+Review the PR diff and the checks for its current head commit before merging.
+Do not change billing limits or bypass repository rules.
